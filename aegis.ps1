@@ -923,39 +923,33 @@ function Config-Console {
 function Mostrar-Banner {
     try { Clear-Host } catch {}
     $largura = 0; try { $largura = $Host.UI.RawUI.WindowSize.Width } catch {}
-    $linhas = @($BannerAegis -split "`r?`n")
-    if ($largura -eq 0 -or $largura -ge 122) { $linhas += ''; $linhas += @($BannerSS -split "`r?`n") }
-    else { $linhas += ''; $linhas += '      S  C  R  E  E  N     S  H  A  R  E' }
-    $cores = 'DarkMagenta', 'Magenta', 'Magenta', 'Blue', 'DarkCyan', 'Cyan', 'Cyan', 'White'
-    $total = $linhas.Count
-    for ($i = 0; $i -lt $total; $i++) {
-        $ci = [Math]::Min($cores.Count - 1, [int][Math]::Floor($i * $cores.Count / $total))
-        Write-Host $linhas[$i] -ForegroundColor $cores[$ci]
-    }
+    $aegis = @($BannerAegis -split "`r?`n"); $ss = @($BannerSS -split "`r?`n")
+    $completo = ($largura -eq 0 -or $largura -ge 124)
+    $bloco = 52; if ($completo) { $bloco = 122 }
+    $margem = 0; if ($largura -gt $bloco) { $margem = [int][Math]::Floor(($largura - $bloco) / 2) }
     W ''
-    W ("  Verificador de cheats para Minecraft  |  v{0}" -f $script:Versao) 'DarkGray'
+    Faixa @('') $bloco $margem
+    Faixa $aegis $bloco $margem
+    Faixa @('') $bloco $margem
+    if ($completo) { Faixa $ss $bloco $margem } else { Faixa @('S  C  R  E  E  N     S  H  A  R  E') $bloco $margem }
+    Faixa @('') $bloco $margem
     W ''
 }
 
+function Faixa([string[]]$linhas, [int]$bloco, [int]$margem) {
+    $w = 0
+    foreach ($l in $linhas) { if ($l.Length -gt $w) { $w = $l.Length } }
+    $esq = [int][Math]::Floor(($bloco - $w) / 2)
+    foreach ($l in $linhas) {
+        $t = ((' ' * $esq) + $l.PadRight($w)).PadRight($bloco)
+        Write-Host (' ' * $margem) -NoNewline
+        Write-Host $t -ForegroundColor Black -BackgroundColor White
+    }
+}
+
 function Mostrar-Consentimento {
-    W '  O QUE SERA VERIFICADO' 'Cyan'
-    foreach ($t in @(
-        'Programas abertos, janelas e argumentos do Java (nunca o token da conta)',
-        'DLLs carregadas dentro do Minecraft',
-        'Mods, versoes, texturas, configs e logs do Minecraft (sem o chat)',
-        'NOMES de arquivos e pastas do PC inteiro (todos os discos, Temp, AppData...)',
-        'Jars achados em pastas de usuario: abertos so para ver se tem codigo de cheat',
-        'Lixeira e Journal do NTFS: nome/data de cheats apagados ou renomeados',
-        'Historico de programas executados (Prefetch, BAM, UserAssist, Recentes)',
-        'Exclusoes do Windows Defender e se os logs/rastros do Windows foram limpos',
-        'Hash dos mods e conferido no Modrinth')) { W ("   > " + $t) 'White' }
-    W ''
-    W '  O QUE NUNCA E COLETADO' 'Green'
-    foreach ($t in @('Senhas, tokens ou contas', 'Cookies e historico do navegador', 'Conversas (Discord, chat do jogo)',
-        'Fotos, documentos ou o CONTEUDO dos seus arquivos (so nomes e datas)',
-        'Nada fica instalado: ao fechar esta janela, acabou')) { W ("   x " + $t) 'DarkGreen' }
-    W ''
-    W '  IMPORTANTE: deixe o Minecraft ABERTO enquanto o scan roda.' 'Yellow'
+    W '  Ao continuar voce autoriza a staff a verificar seu PC atras de cheats e a receber o resultado.' 'Gray'
+    W '  Deixe o Minecraft aberto durante o scan.' 'Gray'
     W ''
 }
 
