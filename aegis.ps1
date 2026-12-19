@@ -943,7 +943,7 @@ function Faixa([string[]]$linhas, [int]$bloco, [int]$margem) {
     foreach ($l in $linhas) {
         $t = ((' ' * $esq) + $l.PadRight($w)).PadRight($bloco)
         Write-Host (' ' * $margem) -NoNewline
-        Write-Host $t -ForegroundColor Black -BackgroundColor White
+        Write-Host $t.TrimEnd() -ForegroundColor White
     }
 }
 
