@@ -1,11 +1,3 @@
-# =====================================================================
-#  AEGIS SCREEN SHARE v2.0 - verificador de cheats de Minecraft
-#  Roda no CMD/PowerShell do Windows. Nao precisa instalar nada.
-#  CODIGO ABERTO: leia antes de rodar. O jogador ve o que sera verificado
-#  e precisa digitar SIM. So vao para a staff achados ligados a cheat e
-#  dados basicos do PC. NUNCA: senhas, tokens, cookies, historico do
-#  navegador, conversas ou o conteudo dos seus arquivos.
-# =====================================================================
 $ErrorActionPreference = 'SilentlyContinue'
 $ProgressPreference    = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -13,8 +5,6 @@ try { Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSy
 
 $script:Versao = '2.0'
 $script:Agente = 'AegisScreenShare/2.0'
-# Webhook dividido em pedacos para o GitHub/Discord nao revogar sozinho. Quem le o codigo
-# consegue remontar: se alguem spammar o canal, gere um webhook novo no Discord.
 $script:WebhookPartes = @('https://discord.com/api/webh', 'ooks/1583166457586655397/',
     'CKx9twZKSyD5fPLLrxHjl2HO0yYJ1xPhY_', 'Kslc_RXO_BZXpoHtPZChSeupZ8kqcmnO01')
 
@@ -47,7 +37,6 @@ $BannerSS = @'
  \______/  \______/ \__|  \__|\________|\________|\__|  \__|       \______/ \__|  \__|\__|  \__|\__|  \__|\________|
 '@
 
-# ---------------- assinaturas (~ vira "separador opcional": espaco, _ ou -) ----------------
 $defClientes = @(
     @('Meteor Client', 'meteor~(?:client|rejects)|meteordevelopment'),
     @('Wurst', 'wurst~client|net[/.]wurstclient|\bwurst~v?\d'),
@@ -109,7 +98,6 @@ $script:ModsComuns = @('sodium', 'lithium', 'iris', 'fabric-api', 'entityculling
 $script:RxNativos = New-Object Text.RegularExpressions.Regex(
     '^(lwjgl|jna|glfw|openal|jemalloc|freetype|sapiwrapper|discord|jinput|sqlite|zstd|netty|imgui|oshi|icudt|harfbuzz|nvapi|amd|ig[0-9a-z]+icd)', 'IgnoreCase')
 
-# ---------------- utilidades ----------------
 function W([string]$t, [string]$c = 'Gray') { Write-Host $t -ForegroundColor $c }
 
 function Limpar([string]$s) {
@@ -167,7 +155,6 @@ function Sha1-Arquivo([string]$caminho) {
     } finally { if ($fs) { $fs.Dispose() }; $sha.Dispose() }
 }
 
-# ---------------- analise de jar ----------------
 function Novo-Resultado {
     return @{
         Ids = New-Object 'System.Collections.Generic.HashSet[string]'
@@ -239,7 +226,7 @@ function Analisar-Jar {
 function Julgar-Jar($res, [bool]$dentroDeMods) {
     $lista = { param($set, $n) (@($set) | Sort-Object | Select-Object -First $n) -join ', ' }
     if ($res.Clientes.Count -gt 0) { return @('ALERTA', 'Cliente de cheat: ' + (& $lista $res.Clientes 20)) }
-    if ($res.Plugin -and -not $res.Mod -and -not $dentroDeMods) { return $null }  # plugin de servidor, nao e cheat de cliente
+    if ($res.Plugin -and -not $res.Mod -and -not $dentroDeMods) { return $null }
     $uniao = @($res.Fortes) + @($res.Textos)
     if ($res.Fortes.Count -gt 0 -or $res.Textos.Count -ge 2) { return @('ALERTA', 'Funcoes de cheat no jar: ' + (& $lista $uniao 8)) }
     if ($res.Textos.Count -gt 0 -or $res.Exatos.Count -ge 3) {
@@ -272,9 +259,7 @@ function Consultar-Modrinth([string[]]$hashes) {
     } catch { return $null }
 }
 
-# ---------------- etapa: processos, java, dlls, janelas ----------------
 function Tokens-Java([string]$cl) {
-    # So separamos em palavras. A linha de comando tem o token da conta: NUNCA e enviada nem mostrada.
     foreach ($m in [regex]::Matches($cl, '(?:[^\s"]+|"[^"]*")+')) { $m.Value.Replace('"', '') }
 }
 
@@ -367,7 +352,6 @@ function Scan-Dlls {
 }
 
 function Scan-Janelas {
-    # Navegador e Discord ficam de fora: titulo de aba/conversa e privado.
     $ignorar = 'chrome', 'msedge', 'firefox', 'opera', 'brave', 'vivaldi', 'discord', 'explorer', 'powershell', 'pwsh', 'cmd', 'windowsterminal', 'conhost'
     foreach ($p in @(Get-Process | Where-Object { $_.MainWindowTitle })) {
         if ($ignorar -contains $p.ProcessName.ToLower() -or $p.Id -eq $PID) { continue }
@@ -376,7 +360,6 @@ function Scan-Janelas {
     }
 }
 
-# ---------------- etapa: pastas do Minecraft, mods, configs, logs ----------------
 function Descobrir-PastasMC {
     $casa = $env:USERPROFILE; $ap = $env:APPDATA
     $cand = New-Object 'System.Collections.Generic.List[string]'
@@ -440,7 +423,7 @@ function Scan-Mods {
             $script:TotalOficiais++
             $m = Classificar $slug
             if ($m) { Add-Achado $m.Nivel 'Mod proibido?' ("{0} e o mod oficial '{1}' ({2})" -f $nome, $slug, $m.Nome) $j.Jar }
-            continue  # arquivo identico ao publicado: nao julga o conteudo
+            continue
         }
         $achou = Classificar $nome
         if ($achou) { Add-Achado $achou.Nivel 'Mod' ("{0} - nome de {1}" -f $nome, $achou.Nome) $j.Jar }
@@ -490,7 +473,6 @@ function Ler-LogTexto([string]$arq) {
 }
 
 function Verificar-ModsSumidos([string]$pasta, $linhas) {
-    # Compara a lista que o Fabric carregou na ultima sessao com o que esta na pasta mods agora.
     $carregados = @(); $lendo = $false
     foreach ($l in $linhas) {
         if ($l -match 'Loading \d+ mods:') { $carregados = @(); $lendo = $true }
@@ -526,7 +508,7 @@ function Scan-Logs {
             if ($script:RxSig.IsMatch($texto)) {
                 $cont = @{}
                 foreach ($l in $linhas) {
-                    if ($l.Contains('[CHAT]') -or -not $script:RxSig.IsMatch($l)) { continue }  # conversa nao e lida
+                    if ($l.Contains('[CHAT]') -or -not $script:RxSig.IsMatch($l)) { continue }
                     $c = Classificar $l
                     if ($c -and $c.Nivel -eq 'ALERTA') { $cont[$c.Nome] = 1 + [int]$cont[$c.Nome] }
                 }
@@ -539,7 +521,6 @@ function Scan-Logs {
     }
 }
 
-# ---------------- etapa: PC inteiro (so NOMES de arquivos/pastas) ----------------
 function Leaf([string]$p) { return $p.Substring($p.LastIndexOfAny([char[]]'\/') + 1) }
 function Ext([string]$n) { $i = $n.LastIndexOf('.'); if ($i -ge 0) { return $n.Substring($i).ToLowerInvariant() } else { return '' } }
 
@@ -614,9 +595,6 @@ function Scan-JarsSoltos {
     if ($i -ge 20) { Write-Host '' }
 }
 
-# ---------------- etapa: apagados (Lixeira + Journal NTFS) ----------------
-# Importante: isto NAO recupera o conteudo de arquivos apagados. So mostra nome e data
-# (prova de que o arquivo existiu e foi apagado/renomeado).
 function Ler-ItemLixeira([byte[]]$b) {
     if ($b.Length -lt 28) { return $null }
     $ver = [BitConverter]::ToInt64($b, 0); $quando = [BitConverter]::ToInt64($b, 16)
@@ -688,7 +666,7 @@ function Ler-Usn([IO.TextReader]$r, [string]$drive, [double]$limiteMin) {
         if ($razao -match 'delete') { $acao = 'APAGADO' } elseif ($razao -match 'rename') { $acao = 'RENOMEADO' }
         elseif ($razao -match 'create') { $acao = 'criado' } else { continue }
         $hora = ''; if ($iHora -lt $campos.Count) { $hora = $campos[$iHora].Trim().Trim('"') }
-        $achados["$acao|$nome"] = @($c, $hora)  # o journal e cronologico: fica a ultima vez
+        $achados["$acao|$nome"] = @($c, $hora)
     }
     Write-Host ''
     $script:UsnLeu = $cab
@@ -717,7 +695,6 @@ function Scan-Usn {
     $script:EmProgresso = $false
 }
 
-# ---------------- etapa: historico de programas executados ----------------
 function Rot13([string]$s) {
     $o = New-Object Text.StringBuilder
     foreach ($ch in $s.ToCharArray()) {
@@ -788,7 +765,6 @@ function Scan-Registro {
 }
 
 function Scan-Recent {
-    # Atalhos "Recentes": mostram arquivos abertos mesmo que ja tenham sido apagados.
     $pasta = Join-Path $env:APPDATA 'Microsoft\Windows\Recent'
     foreach ($a in @(Get-ChildItem -LiteralPath $pasta -Filter *.lnk -Force)) {
         $nome = $a.Name -replace '\.lnk$', ''
@@ -799,7 +775,6 @@ function Scan-Recent {
 
 function Scan-Historico { Scan-Prefetch; Scan-Registro; Scan-Recent }
 
-# ---------------- etapa: integridade do PC ----------------
 function Scan-Integridade {
     foreach ($par in @(@('System', 104), @('Security', 1102))) {
         $ev = Get-WinEvent -FilterHashtable @{ LogName = $par[0]; Id = $par[1] } -MaxEvents 1 -ErrorAction SilentlyContinue
@@ -829,7 +804,6 @@ function Scan-Integridade {
     }
 }
 
-# ---------------- relatorio e envio para o Discord ----------------
 function Veredito {
     if ((Contar 'ALERTA') -gt 0) { return @('CHEAT DETECTADO', 0xEF4444, 'Red') }
     if ((Contar 'SUSPEITO') -gt 0) { return @('SUSPEITO - REVISAR', 0xF59E0B, 'Yellow') }
@@ -936,7 +910,6 @@ function Salvar-Relatorio([string]$texto, [string]$ident) {
     return $null
 }
 
-# ---------------- interface do console ----------------
 function Config-Console {
     try {
         $raw = $Host.UI.RawUI; $b = $raw.BufferSize
@@ -983,7 +956,6 @@ function Mostrar-Consentimento {
         'Nada fica instalado: ao fechar esta janela, acabou')) { W ("   x " + $t) 'DarkGreen' }
     W ''
     W '  IMPORTANTE: deixe o Minecraft ABERTO enquanto o scan roda.' 'Yellow'
-    W '  Este script e texto puro: voce pode le-lo inteiro no GitHub antes de rodar.' 'DarkGray'
     W ''
 }
 
