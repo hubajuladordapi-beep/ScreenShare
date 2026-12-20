@@ -149,9 +149,6 @@ function Add-Achado {
     $t = Limpar $Titulo; $d = Limpar $Detalhe
     if (-not $script:Vistos.Add("$Nivel|$Cat|$t|$d")) { return }
     $script:Achados.Add([pscustomobject]@{ Nivel = $Nivel; Cat = $Cat; Titulo = $t; Detalhe = $d })
-    if ($script:EmProgresso -and $Nivel -ne 'INFO') { Write-Host ("`r" + (' ' * 78) + "`r") -NoNewline }
-    if ($Nivel -eq 'ALERTA') { W ("   [ALERTA]   {0}: {1}" -f $Cat, $t) 'Red' }
-    elseif ($Nivel -eq 'SUSPEITO') { W ("   [SUSPEITO] {0}: {1}" -f $Cat, $t) 'Yellow' }
 }
 
 function Contar([string]$nivel) { return @($script:Achados | Where-Object { $_.Nivel -eq $nivel }).Count }
@@ -568,12 +565,11 @@ function Varrer-Leitor([IO.TextReader]$r, [string]$rotulo, $contagem, [double]$l
     while ($null -ne ($linha = $r.ReadLine())) {
         $n++
         if (($n % 40000) -eq 0) {
-            Write-Host ("`r   {0} - {1:N0} itens verificados..." -f $rotulo, $n) -NoNewline -ForegroundColor DarkGray
+            Procurando
             if ($sw.Elapsed.TotalMinutes -gt $limiteMin) { $script:Notas.Add("Varredura de $rotulo parou por tempo (resultado parcial)."); break }
         }
         if ($script:RxAny.IsMatch($linha)) { Processar-LinhaDisco $linha $contagem }
     }
-    Write-Host ''
     $script:ArquivosVistos += $n
 }
 
@@ -608,11 +604,10 @@ function Scan-JarsSoltos {
     $i = 0
     foreach ($j in $lista) {
         $i++
-        if (($i % 20) -eq 0) { Write-Host ("`r   abrindo jars {0}/{1}" -f $i, $lista.Count) -NoNewline -ForegroundColor DarkGray }
+        if (($i % 20) -eq 0) { Procurando }
         $motivo = 'Jar no PC'; if ($j -match '\\\$Recycle\.Bin\\') { $motivo = 'Jar na Lixeira' }
         Analisar-JarSolto $j $motivo
     }
-    if ($i -ge 20) { Write-Host '' }
 }
 
 function Ler-ItemLixeira([byte[]]$b) {
@@ -672,7 +667,7 @@ function Ler-Usn([IO.TextReader]$r, [string]$drive, [double]$limiteMin) {
             $cab = $true; continue
         }
         if (($n % 100000) -eq 0) {
-            Write-Host ("`r   Journal {0} - {1:N0} registros..." -f $drive, $n) -NoNewline -ForegroundColor DarkGray
+            Procurando
             if ($sw.Elapsed.TotalMinutes -gt $limiteMin) { $script:Notas.Add("Journal de $drive lido so em parte (tempo).") ; break }
         }
         if (-not $script:RxSig.IsMatch($linha)) { continue }
@@ -688,7 +683,6 @@ function Ler-Usn([IO.TextReader]$r, [string]$drive, [double]$limiteMin) {
         $hora = ''; if ($iHora -lt $campos.Count) { $hora = $campos[$iHora].Trim().Trim('"') }
         $achados["$acao|$nome"] = @($c, $hora)
     }
-    Write-Host ''
     $script:UsnLeu = $cab
     foreach ($k in @($achados.Keys)) {
         $c = $achados[$k][0]; $hora = $achados[$k][1]; $acao = $k.Split('|')[0]; $nome = $k.Substring($acao.Length + 1)
@@ -838,7 +832,7 @@ function Montar-Relatorio([string]$nick, [string]$codigo, [string]$ident) {
     $mc = 'NAO estava aberto'; if ($script:InicioMC) { $mc = Quando $script:InicioMC }
     $cd = '-'; if ($codigo) { $cd = $codigo }
     $l = New-Object 'System.Collections.Generic.List[string]'
-    $l.Add("AEGIS SCREEN SHARE v$($script:Versao)"); $l.Add("ID: $ident"); $l.Add("Jogador: $nick"); $l.Add("Codigo da staff: $cd")
+    $l.Add("AEGIS SCREEN SHARE v$($script:Versao)"); $l.Add("ID: $ident"); $l.Add("Jogador: $nick")
     $l.Add("Data: " + (Quando (Get-Date))); $l.Add("RESULTADO: " + $v[0]); $l.Add("Sistema: $so | administrador: $admin")
     $l.Add("Ligado desde: $boot"); $l.Add("Minecraft aberto desde: $mc")
     $l.Add(("Itens do PC verificados: {0:N0} | Mods: {1} ({2} confirmados no Modrinth)" -f $script:ArquivosVistos, $script:TotalMods, $script:TotalOficiais))
@@ -877,7 +871,7 @@ function Montar-Embed([string]$nick, [string]$codigo, [string]$ident) {
     $adTxt = '**NAO**'; if ($script:Admin) { $adTxt = 'sim' }
     $cd = '-'; if ($codigo) { $cd = $codigo }
     $campos = @(
-        @{ name = 'Jogador'; value = "``$nick``"; inline = $true }, @{ name = 'Codigo'; value = "``$cd``"; inline = $true },
+        @{ name = 'Jogador'; value = "``$nick``"; inline = $true },
         @{ name = 'ID'; value = "``$ident``"; inline = $true },
         @{ name = 'Alertas'; value = [string](Contar 'ALERTA'); inline = $true }, @{ name = 'Suspeitos'; value = [string](Contar 'SUSPEITO'); inline = $true },
         @{ name = 'Mods'; value = ("{0} ({1} oficiais)" -f $script:TotalMods, $script:TotalOficiais); inline = $true },
@@ -973,27 +967,17 @@ function Faixa([string[]]$linhas, [int]$largura) {
     }
 }
 
-function Mostrar-Consentimento {
-    W '  Ao continuar voce autoriza a staff a verificar seu PC atras de cheats e a receber o resultado.' 'Gray'
-    W '  Deixe o Minecraft aberto durante o scan.' 'Gray'
-    W ''
+function Procurando {
+    $script:Pontos = ([int]$script:Pontos % 3) + 1
+    Write-Host ("`r  Procurando" + ('.' * $script:Pontos) + (' ' * (3 - $script:Pontos))) -NoNewline
 }
 
-function Etapa([int]$i, [int]$total, [string]$nome) {
-    $cheio = [int][Math]::Floor(30 * $i / $total)
-    $barra = ('#' * $cheio) + ('-' * (30 - $cheio))
-    W ''
-    W ("  [{0}] {1,3}%   etapa {2}/{3}: {4}" -f $barra, [int](100 * $i / $total), ($i + 1), $total, $nome) 'Cyan'
-}
+function Etapa([int]$i, [int]$total, [string]$nome) { Procurando }
 
-function Mostrar-Final($res, [string]$ident, $copia) {
-    $v = Veredito
-    W ''; W '  ================================================================' 'DarkGray'
-    W ("   RESULTADO: {0}" -f $v[0]) $v[2]
-    W ("   Alertas: {0}   Suspeitos: {1}   ID: {2}" -f (Contar 'ALERTA'), (Contar 'SUSPEITO'), $ident) 'White'
-    if ($res[0]) { W ("   " + $res[1]) 'Green' } else { W ("   " + $res[1]) 'Red' }
-    if ($copia) { W ("   Copia do que foi coletado (voce pode conferir): " + $copia) 'DarkGray' }
-    W '  ================================================================' 'DarkGray'
+function Mostrar-Final($res) {
+    Write-Host ("`r" + (' ' * 30) + "`r") -NoNewline
+    if ($res[0]) { W '  Finalizado. Resultado enviado para a staff.' 'Gray' }
+    else { W '  Nao foi possivel enviar o resultado. Rode de novo.' 'Gray' }
 }
 
 function Iniciar {
@@ -1001,7 +985,7 @@ function Iniciar {
     Config-Console
     $script:Admin = Test-Admin
     Mostrar-Banner
-    Mostrar-Consentimento
+    if (-not $script:Admin) { W '  Abra o CMD como administrador e rode de novo.' 'Yellow'; return }
 
     $nick = ''
     for ($t = 0; $t -lt 5 -and $nick -notmatch '^\.?[A-Za-z0-9_]{3,16}$'; $t++) {
@@ -1009,21 +993,9 @@ function Iniciar {
         $nick = ([string](Read-Host)).Trim()
     }
     if ($nick -notmatch '^\.?[A-Za-z0-9_]{3,16}$') { W '  Nick invalido. Cancelado.' 'Yellow'; return }
-    Write-Host '  Codigo da staff (opcional, Enter para pular): ' -NoNewline -ForegroundColor Cyan
-    $codigo = ([string](Read-Host)) -replace '[^A-Za-z0-9\-]', ''
-    if ($codigo.Length -gt 20) { $codigo = $codigo.Substring(0, 20) }
-
-    if (-not $script:Admin) {
-        W ''
-        W '  ATENCAO: voce NAO esta como Administrador. Journal, Prefetch e BAM ficam de fora.' 'Yellow'
-        W '  Feche e abra o CMD com "Executar como administrador" (ou use o AegisSS.bat).' 'Yellow'
-        if (([string](Read-Host '  Continuar mesmo assim? (S/N)')).Trim().ToUpper() -ne 'S') { return }
-    }
+    $codigo = ''
     W ''
-    $r = ([string](Read-Host '  Digite SIM para autorizar a verificacao (qualquer outra coisa cancela)')).Trim().ToUpper()
-    if ($r -ne 'SIM') { W '  Verificacao cancelada. Nada foi coletado nem enviado.' 'Yellow'; return }
-
-    $ident = 'AEGIS-' + (-join (1..6 | ForEach-Object { 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[(Get-Random -Maximum 32)] }))
+    $ident ='AEGIS-' + (-join (1..6 | ForEach-Object { 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[(Get-Random -Maximum 32)] }))
     $etapas = @(
         @('Processos e argumentos do Java', { Scan-Processos }),
         @('DLLs carregadas dentro do Minecraft', { Scan-Dlls }),
@@ -1044,13 +1016,9 @@ function Iniciar {
         try { & $e[1] } catch { $script:Notas.Add(("Etapa '{0}' falhou: {1}" -f $e[0], $_.Exception.Message)) }
         $i++
     }
-    W ''; W '  Enviando resultado para a staff...' 'Cyan'
     $relatorio = Montar-Relatorio $nick $codigo $ident
     $res = Enviar-Discord (Montar-Embed $nick $codigo $ident) $relatorio $ident
-    $copia = Salvar-Relatorio $relatorio $ident
-    Mostrar-Final $res $ident $copia
-    W ''
-    [void](Read-Host '  Pressione ENTER para fechar')
+    Mostrar-Final $res
 }
 
 Iniciar
