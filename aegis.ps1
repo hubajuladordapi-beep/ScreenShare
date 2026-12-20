@@ -17,24 +17,44 @@ $script:InicioMC = $null; $script:TotalMods = 0; $script:TotalOficiais = 0; $scr
 $script:ArquivosVistos = 0; $script:Latin1 = [Text.Encoding]::GetEncoding(28591)
 
 $BannerAegis = @'
- ||||||\  ||||||||\  ||||||\  ||||||\  ||||||\
-||  __||\ ||  _____|||  __||\ \_||  _|||  __||\
-|| /  || ||| |      || /  \__|  || |  || /  \__|
-|||||||| ||||||\    || |||||\   || |  \||||||\
-||  __|| |||  __|   || |\_|| |  || |   \____||\
-|| |  || ||| |      || |  || |  || |  ||\   || |
-|| |  || |||||||||\ \||||||  |||||||\ \||||||  |
+ $$$$$$\  $$$$$$$$\  $$$$$$\  $$$$$$\  $$$$$$\
+$$  __$$\ $$  _____|$$  __$$\ \_$$  _|$$  __$$\
+$$ /  $$ |$$ |      $$ /  \__|  $$ |  $$ /  \__|
+$$$$$$$$ |$$$$$\    $$ |$$$$\   $$ |  \$$$$$$\
+$$  __$$ |$$  __|   $$ |\_$$ |  $$ |   \____$$\
+$$ |  $$ |$$ |      $$ |  $$ |  $$ |  $$\   $$ |
+$$ |  $$ |$$$$$$$$\ \$$$$$$  |$$$$$$\ \$$$$$$  |
 \__|  \__|\________| \______/ \______| \______/
 '@
 $BannerSS = @'
- ||||||\   ||||||\  |||||||\  ||||||||\ ||||||||\ ||\   ||\        ||||||\  ||\   ||\  ||||||\  |||||||\  ||||||||\
-||  __||\ ||  __||\ ||  __||\ ||  _____|||  _____||||\  || |      ||  __||\ || |  || |||  __||\ ||  __||\ ||  _____|
-|| /  \__||| /  \__||| |  || ||| |      || |      ||||\ || |      || /  \__||| |  || ||| /  || ||| |  || ||| |
-\||||||\  || |      |||||||  ||||||\    |||||\    || ||\|| |      \||||||\  |||||||| ||||||||| ||||||||  ||||||\
- \____||\ || |      ||  __||< ||  __|   ||  __|   || \|||| |       \____||\ ||  __|| |||  __|| |||  __||< ||  __|
-||\   || ||| |  ||\ || |  || ||| |      || |      || |\||| |      ||\   || ||| |  || ||| |  || ||| |  || ||| |
-\||||||  |\||||||  ||| |  || |||||||||\ ||||||||\ || | \|| |      \||||||  ||| |  || ||| |  || ||| |  || |||||||||\
+ $$$$$$\   $$$$$$\  $$$$$$$\  $$$$$$$$\ $$$$$$$$\ $$\   $$\        $$$$$$\  $$\   $$\  $$$$$$\  $$$$$$$\  $$$$$$$$\
+$$  __$$\ $$  __$$\ $$  __$$\ $$  _____|$$  _____|$$$\  $$ |      $$  __$$\ $$ |  $$ |$$  __$$\ $$  __$$\ $$  _____|
+$$ /  \__|$$ /  \__|$$ |  $$ |$$ |      $$ |      $$$$\ $$ |      $$ /  \__|$$ |  $$ |$$ /  $$ |$$ |  $$ |$$ |
+\$$$$$$\  $$ |      $$$$$$$  |$$$$$\    $$$$$\    $$ $$\$$ |      \$$$$$$\  $$$$$$$$ |$$$$$$$$ |$$$$$$$  |$$$$$\
+ \____$$\ $$ |      $$  __$$< $$  __|   $$  __|   $$ \$$$$ |       \____$$\ $$  __$$ |$$  __$$ |$$  __$$< $$  __|
+$$\   $$ |$$ |  $$\ $$ |  $$ |$$ |      $$ |      $$ |\$$$ |      $$\   $$ |$$ |  $$ |$$ |  $$ |$$ |  $$ |$$ |
+\$$$$$$  |\$$$$$$  |$$ |  $$ |$$$$$$$$\ $$$$$$$$\ $$ | \$$ |      \$$$$$$  |$$ |  $$ |$$ |  $$ |$$ |  $$ |$$$$$$$$\
  \______/  \______/ \__|  \__|\________|\________|\__|  \__|       \______/ \__|  \__|\__|  \__|\__|  \__|\________|
+'@
+$BannerScreen = @'
+ $$$$$$\   $$$$$$\  $$$$$$$\  $$$$$$$$\ $$$$$$$$\ $$\   $$\
+$$  __$$\ $$  __$$\ $$  __$$\ $$  _____|$$  _____|$$$\  $$ |
+$$ /  \__|$$ /  \__|$$ |  $$ |$$ |      $$ |      $$$$\ $$ |
+\$$$$$$\  $$ |      $$$$$$$  |$$$$$\    $$$$$\    $$ $$\$$ |
+ \____$$\ $$ |      $$  __$$< $$  __|   $$  __|   $$ \$$$$ |
+$$\   $$ |$$ |  $$\ $$ |  $$ |$$ |      $$ |      $$ |\$$$ |
+\$$$$$$  |\$$$$$$  |$$ |  $$ |$$$$$$$$\ $$$$$$$$\ $$ | \$$ |
+ \______/  \______/ \__|  \__|\________|\________|\__|  \__|
+'@
+$BannerShare = @'
+ $$$$$$\  $$\   $$\  $$$$$$\  $$$$$$$\  $$$$$$$$\
+$$  __$$\ $$ |  $$ |$$  __$$\ $$  __$$\ $$  _____|
+$$ /  \__|$$ |  $$ |$$ /  $$ |$$ |  $$ |$$ |
+\$$$$$$\  $$$$$$$$ |$$$$$$$$ |$$$$$$$  |$$$$$\
+ \____$$\ $$  __$$ |$$  __$$ |$$  __$$< $$  __|
+$$\   $$ |$$ |  $$ |$$ |  $$ |$$ |  $$ |$$ |
+\$$$$$$  |$$ |  $$ |$$ |  $$ |$$ |  $$ |$$$$$$$$\
+ \______/ \__|  \__|\__|  \__|\__|  \__|\________|
 '@
 
 $defClientes = @(
@@ -923,27 +943,33 @@ function Config-Console {
 function Mostrar-Banner {
     try { Clear-Host } catch {}
     $largura = 0; try { $largura = $Host.UI.RawUI.WindowSize.Width } catch {}
-    $aegis = @($BannerAegis -split "`r?`n"); $ss = @($BannerSS -split "`r?`n")
-    $completo = ($largura -eq 0 -or $largura -ge 124)
-    $bloco = 52; if ($completo) { $bloco = 122 }
-    $margem = 0; if ($largura -gt $bloco) { $margem = [int][Math]::Floor(($largura - $bloco) / 2) }
+    if (-not $largura) { try { $largura = [Console]::WindowWidth } catch {} }
+    $ss = @($BannerSS -split "`r?`n")
+    $wss = 0; foreach ($l in $ss) { if ($l.Length -gt $wss) { $wss = $l.Length } }
     W ''
-    Faixa @('') $bloco $margem
-    Faixa $aegis $bloco $margem
-    Faixa @('') $bloco $margem
-    if ($completo) { Faixa $ss $bloco $margem } else { Faixa @('S  C  R  E  E  N     S  H  A  R  E') $bloco $margem }
-    Faixa @('') $bloco $margem
+    Faixa @($BannerAegis -split "`r?`n") $largura
+    W ''
+    if ($largura -eq 0 -or $largura -gt $wss) { Faixa $ss $largura }
+    else { Faixa @($BannerScreen -split "`r?`n") $largura; W ''; Faixa @($BannerShare -split "`r?`n") $largura }
     W ''
 }
 
-function Faixa([string[]]$linhas, [int]$bloco, [int]$margem) {
+function Faixa([string[]]$linhas, [int]$largura) {
     $w = 0
     foreach ($l in $linhas) { if ($l.Length -gt $w) { $w = $l.Length } }
-    $esq = [int][Math]::Floor(($bloco - $w) / 2)
+    $esq = 0; if ($largura -gt $w) { $esq = [int][Math]::Floor(($largura - $w) / 2) }
     foreach ($l in $linhas) {
-        $t = ((' ' * $esq) + $l.PadRight($w)).PadRight($bloco)
-        Write-Host (' ' * $margem) -NoNewline
-        Write-Host $t.TrimEnd() -ForegroundColor White
+        Write-Host (' ' * $esq) -NoNewline
+        $i = 0
+        while ($i -lt $l.Length) {
+            $corpo = ($l[$i] -eq '$'); $j = $i
+            while ($j -lt $l.Length -and (($l[$j] -eq '$') -eq $corpo)) { $j++ }
+            $trecho = $l.Substring($i, $j - $i)
+            if ($corpo) { Write-Host $trecho.Replace('$', '|') -NoNewline -ForegroundColor DarkGray }
+            else { Write-Host $trecho -NoNewline -ForegroundColor White }
+            $i = $j
+        }
+        Write-Host ''
     }
 }
 
