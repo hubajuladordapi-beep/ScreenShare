@@ -57,6 +57,48 @@ $$\   $$ |$$ |  $$ |$$ |  $$ |$$ |  $$ |$$ |
  \______/ \__|  \__|\__|  \__|\__|  \__|\________|
 '@
 
+$script:CodigoMem = @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public static class AegisMem {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MBI { public IntPtr BaseAddress; public IntPtr AllocationBase; public uint AllocationProtect; public IntPtr RegionSize; public uint State; public uint Protect; public uint Type; }
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern int VirtualQueryEx(IntPtr h, IntPtr addr, out MBI mbi, IntPtr len);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
+    public static List<string> Procurar(int pid) {
+        List<string> r = new List<string>();
+        IntPtr h = OpenProcess(0x0410, false, pid);
+        if (h == IntPtr.Zero) { r.Add("ERRO"); return r; }
+        try {
+            long addr = 0; long max = 0x7FFFFFFEFFFF; MBI m;
+            IntPtr tam = new IntPtr(Marshal.SizeOf(typeof(MBI)));
+            byte[] cab = new byte[0x1000];
+            while (addr < max) {
+                if (VirtualQueryEx(h, new IntPtr(addr), out m, tam) == 0) break;
+                long baseAddr = m.BaseAddress.ToInt64(); long tamanho = m.RegionSize.ToInt64();
+                if (tamanho <= 0) break;
+                if (m.State == 0x1000 && m.Type == 0x20000 && tamanho >= 0x1000) {
+                    IntPtr lidos;
+                    if (ReadProcessMemory(h, m.BaseAddress, cab, new IntPtr(cab.Length), out lidos) && lidos.ToInt64() >= 0x100) {
+                        if (cab[0] == 0x4D && cab[1] == 0x5A) {
+                            int pe = BitConverter.ToInt32(cab, 0x3C);
+                            if (pe > 0 && pe < 0xF00 && cab[pe] == 0x50 && cab[pe + 1] == 0x45 && cab[pe + 2] == 0 && cab[pe + 3] == 0) {
+                                r.Add(baseAddr.ToString("X") + "|" + tamanho.ToString());
+                            }
+                        }
+                    }
+                }
+                addr = baseAddr + tamanho;
+            }
+        } finally { CloseHandle(h); }
+        return r;
+    }
+}
+'@
+
 $defClientes = @(
     @('Meteor Client', 'meteor~(?:client|rejects)|meteordevelopment'),
     @('Wurst', 'wurst~client|net[/.]wurstclient|\bwurst~v?\d'),
@@ -347,7 +389,6 @@ function Scan-Processos {
 }
 
 function Scan-Dlls {
-    $sus = '\\temp\\|\\downloads\\|\\desktop\\|\\appdata\\|\\documents\\'
     foreach ($j in @(Obter-Javas)) {
         $mods = $null
         try { $mods = (Get-Process -Id $j.ProcessId -ErrorAction Stop).Modules }
@@ -355,16 +396,35 @@ function Scan-Dlls {
         foreach ($m in $mods) {
             $caminho = [string]$m.FileName
             if (-not $caminho.ToLower().EndsWith('.dll')) { continue }
-            $base = [IO.Path]::GetFileName($caminho)
+            $base = Leaf $caminho
             $c = Classificar $base
             if ($c) { Add-Achado $c.Nivel 'DLL no Minecraft' ("{0}: {1}" -f $c.Nome, $base) $caminho; continue }
-            $b = $caminho.ToLower()
-            if ($b -match $sus -and -not $script:RxNativos.IsMatch($base) -and $b -notmatch '\\runtime\\|\\java\\|\\jre|\\jdk|natives') {
-                $sig = Get-AuthenticodeSignature -LiteralPath $caminho
-                if ($sig -and $sig.Status -eq 'Valid') { Add-Achado 'INFO' 'DLL no Minecraft' "DLL assinada em pasta de usuario: $base" $caminho }
-                else { Add-Achado 'SUSPEITO' 'DLL no Minecraft' "DLL desconhecida e NAO assinada dentro do Java: $base" $caminho }
+            if ($script:RxNativos.IsMatch($base)) { continue }
+            if (-not (Test-Path -LiteralPath $caminho)) {
+                Add-Achado 'ALERTA' 'DLL no Minecraft' "DLL carregada no jogo mas o arquivo foi APAGADO do disco: $base" $caminho
+                continue
             }
+            $b = $caminho.ToLower()
+            if ($b -match '^[a-z]:\\windows\\|\\program files|\\jre|\\jdk|\\java\\|\\runtime\\|natives') { continue }
+            $sig = Get-AuthenticodeSignature -LiteralPath $caminho
+            if ($sig -and $sig.Status -eq 'Valid') {
+                if ($b -match '\\temp\\|\\downloads\\|\\desktop\\|\\appdata\\|\\documents\\') { Add-Achado 'INFO' 'DLL no Minecraft' "DLL assinada em pasta de usuario: $base" $caminho }
+            } else { Add-Achado 'SUSPEITO' 'DLL no Minecraft' "DLL NAO assinada carregada no Minecraft: $base" $caminho }
         }
+        Scan-MemoriaJava $j
+    }
+}
+
+function Scan-MemoriaJava($j) {
+    $achou = @()
+    try {
+        if (-not ('AegisMem' -as [type])) { Add-Type -TypeDefinition $script:CodigoMem -ErrorAction Stop }
+        $achou = @([AegisMem]::Procurar([int]$j.ProcessId))
+    } catch { $script:Notas.Add('A memoria do Java nao pode ser verificada.'); return }
+    foreach ($r in $achou) {
+        if ($r -like 'ERRO*') { $script:Notas.Add('A memoria do Java nao pode ser aberta (precisa de administrador).'); continue }
+        $p = $r.Split('|')
+        Add-Achado 'ALERTA' 'Memoria do Minecraft' 'DLL injetada na memoria, sem arquivo e escondida do Windows' ("endereco 0x{0}, {1:N0} bytes" -f $p[0], [int64]$p[1])
     }
 }
 
